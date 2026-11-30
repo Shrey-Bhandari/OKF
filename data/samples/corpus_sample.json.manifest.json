@@ -1,0 +1,7 @@
+{
+  "source_file": "hotpot_train_v1.1.json",
+  "sample_size": 20,
+  "seed": 42,
+  "record_count": 20,
+  "sample_ids_hash": "c3ffe49189ff084452e1805d5128b7e03a8e270629a91423a98c4e2854e033d0"
+}

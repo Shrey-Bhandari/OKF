@@ -1,0 +1,80 @@
+# Experiment configuration
+# All paths are relative to the project root unless absolute.
+#
+# CORPUS AND EVALUATION SPLIT
+# ============================
+# Retrieval corpus:
+#   Built from hotpot_train_v1.1.json (a deterministic sample of train_corpus_size
+#   questions).  Source documents from these questions form the FAISS index and
+#   OKF bundle.  Supporting facts and answers from train questions are NEVER
+#   used for retrieval construction.
+#
+# Evaluation questions:
+#   Taken from hotpot_dev_distractor_v1.json (the official HotpotQA dev set).
+#   A deterministic sample of eval_sample_size questions is drawn.  Their
+#   supporting facts and answers are used ONLY for final scoring.
+#
+# This separation ensures:
+#   - No evaluation-set leakage into the retrieval structures.
+#   - Evaluation is on held-out questions from a different split.
+#   - The retrieval corpus includes documents from both train and dev splits
+#     so that dev questions can be answered (documents from dev context
+#     paragraphs are added to the corpus during corpus construction, but
+#     answers and supporting facts are not used).
+
+experiment:
+  name: "okf_vs_rag_hotpotqa"
+  random_seed: 42
+  train_corpus_size: 500      # questions sampled from train to build the corpus
+  eval_sample_size: 200       # questions sampled from dev for evaluation
+  pilot_mode: false           # set true for a 20-question smoke test
+  pilot_size: 20
+
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  samples_dir: "data/samples"
+  train_file: "hotpot_train_v1.1.json"
+  dev_file: "hotpot_dev_distractor_v1.json"
+
+rag:
+  chunk_size: 200             # approximate word budget per chunk (not subword tokens)
+  chunk_overlap: 50           # approximate words of overlap
+  top_k: 10
+  # NOTE: top_k (RAG) and initial_k (OKF) are both initial retrieval counts.
+  # For fair comparisons, run experiments at equal initial retrieval counts.
+  # RAG top_k=10 vs OKF initial_k=5 gives OKF fewer initial candidates.
+  embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
+  faiss_index_path: "data/processed/rag_faiss.index"
+  faiss_meta_path: "data/processed/rag_meta.jsonl"
+
+okf:
+  bundle_dir: "okf/concepts"
+  initial_k: 5                # first-stage retrieved concepts
+  # NOTE: initial_k (OKF) and top_k (RAG) are both initial retrieval counts.
+  # For fair comparisons, set initial_k == top_k.  Navigation depth is
+  # additional OKF-specific expansion beyond this initial set.
+  max_nav_depth: 3            # max hops from initial result
+  run_initial_only: false     # if true, skip link navigation (ablation condition)
+  embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
+  faiss_index_path: "data/processed/okf_faiss.index"
+  faiss_meta_path: "data/processed/okf_meta.jsonl"
+
+generation:
+  ollama_base_url: "http://localhost:11434"
+  model: "qwen2.5:3b"
+  temperature: 0.0            # deterministic
+  max_new_tokens: 256
+  timeout_seconds: 120
+  # BUDGET NOTE: context_token_budget is an *approximate word count* budget,
+  # not a subword-token count.  Both RAG and OKF enforce the same budget so
+  # the comparison is fair.  The actual subword token count passed to the LLM
+  # will be higher (typically 1.2–1.4× the word count).
+  context_token_budget: 2048
+
+evaluation:
+  results_dir: "results"
+  report_dir: "results"
+
+logging:
+  level: "INFO"
